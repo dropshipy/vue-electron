@@ -42,6 +42,7 @@ const { exportDataToSheet } = require("./function/export-data-to-sheet");
 const StealthPlugin = require("puppeteer-extra-plugin-stealth");
 const { getTikblastSubscriptions, getDatabaseCreators, getSavedCreators } = require("./api/interface");
 const { saveTokens } = require("./function/authenticate-user");
+const { getDataJWT, postDataJWT } = require("./api/jwt-request");
 puppeteer.use(StealthPlugin());
 
 const store = new ElectronStore();
@@ -171,7 +172,7 @@ app.on("ready", () => {
     await authenticateUserShopeeTools(payload);
   });
 
-   // Handle JWT token saving
+  // Handle JWT token saving
   ipcMain.on("save-jwt-tokens", async (event, tokens) => {
     await saveTokens(tokens);
   });
@@ -252,6 +253,28 @@ ipcMain.handle("crawl-creator", async (event, data) => {
   const config = data.context;
   const subscriptionId = data.subscriptionId;
   try {
+    const limitRes = await getDataJWT(
+      "/shopee-chat-counter/check-trial-limit",
+      {
+        params: {
+          product: "shopee",
+        },
+      },
+    );
+
+    const limitData = limitRes.data;
+
+    if (!limitData.allowed) {
+      dialog.showMessageBox({
+        message:
+          "Kamu sudah mencapai batas chat trial harian (50/hari).",
+        buttons: ["OK"],
+      });
+
+      return;
+    }
+
+
     const browser = await puppeteer.launch({
       headless: false,
       defaultViewport: null,
@@ -286,6 +309,12 @@ ipcMain.handle("crawl-creator", async (event, data) => {
       browser,
       subscriptionId,
     };
+
+    await postDataJWT("/shopee-chat-counter", {
+      startCount: 1,
+      processedCount: 0,
+    });
+
     await crawlCreator(context);
   } catch (error) {
     console.error("Error in the main process:", error);
@@ -400,11 +429,13 @@ ipcMain.handle(
   "get-subscription-creator-shopee",
   async (event, { payload, subscriptionId }) => {
     try {
-      const res = await getSavedCreators({ params: {
-        subscriptionId
-      }, options: {
-        params: payload
-      } })
+      const res = await getSavedCreators({
+        params: {
+          subscriptionId
+        }, options: {
+          params: payload
+        }
+      })
       return res.data;
     } catch (error) {
       console.log(error.data.error);
@@ -420,7 +451,7 @@ ipcMain.handle(
 
 app.on("window-all-closed", () => {
   // if (process.platform !== "darwin") {
-    app.quit();
+  app.quit();
   // }
 });
 

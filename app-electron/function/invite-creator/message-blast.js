@@ -2,6 +2,7 @@ const { searchCreatorSnackbar } = require("../../helpers/snackbar");
 const { postAddCreator, postGetCreatorList, checkSubscriptionCreator } = require("../../api/interface");
 const { dialog } = require("electron");
 const { waitForTimeout, promiseWithTimeout } = require("../../helpers/utils");
+const { postDataJWT } = require("../../api/jwt-request");
 
 async function messageBlast({
   page,
@@ -49,11 +50,11 @@ async function messageBlast({
                 }
               ), 6000
             )
-            if(res === false) {
+            if (res === false) {
               creatorCounter++;
               continue;
             }
-            
+
             const isInSubs = res.data.message
 
             if (isInSubs) {
@@ -129,7 +130,7 @@ async function messageBlast({
               creatorCounter++;
               continue;
             }
-         
+
 
             let chatList = null;
             let totalPostCreator = 1;
@@ -188,8 +189,15 @@ async function messageBlast({
                   });
                   postAddCreator(
                     subscriptionId,
-                    creatorPayload                  
+                    creatorPayload
                   );
+
+                  await postDataJWT("/shopee-chat-counter", {
+                    startCount: 0,
+                    processedCount: 1,
+                  });
+
+
                   //total post creator for handle bug puppeteer
                   totalPostCreator++;
                 }
@@ -215,26 +223,26 @@ async function messageBlast({
             await page.click(buttonChat);
 
             let textArea = null
-            try{
+            try {
               textArea =
                 "#sidebar-minichat-list > div.WGDkm_RPQw > div.Mj9lh6KccD.yLzxr6DkWa > div.QDLp_uN4bC > div > div > div > div.X6NljyWyEg > div > textarea";
               await page.waitForSelector(textArea, { timeout: 4837 });
             } catch {
-              try{
+              try {
                 const chatAgainButtonSelector = "#sidebar-minichat-list > div.WGDkm_RPQw > div.Mj9lh6KccD.yLzxr6DkWa > div.QDLp_uN4bC > div > div.g00e_kvU_x > div > div"
                 const chatAgainButton = await page.waitForSelector(chatAgainButtonSelector, { timeout: 3631 });
                 await chatAgainButton.click()
                 await waitForTimeout(794)
 
                 textArea =
-                "#sidebar-minichat-list > div.WGDkm_RPQw > div.Mj9lh6KccD.yLzxr6DkWa > div.QDLp_uN4bC > div > div > div > div.X6NljyWyEg > div > textarea";
+                  "#sidebar-minichat-list > div.WGDkm_RPQw > div.Mj9lh6KccD.yLzxr6DkWa > div.QDLp_uN4bC > div > div > div > div.X6NljyWyEg > div > textarea";
                 await page.waitForSelector(textArea, { timeout: 50000 });
               } catch {
                 creatorCounter++;
                 continue;
               }
             }
-            
+
             let isAlreadySent = false;
 
             while (chatList === null) {
